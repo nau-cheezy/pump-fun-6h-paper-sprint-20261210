@@ -10,7 +10,7 @@ coin (0.10 SOL target, capped at 90% of the harness's 1% of real reserve -- the
 harness enforces the cap at execution, 2 slots after the decision, so the margin
 keeps a dip in the reserves from turning the order into a rejected fill). There is no fixed take
 profit: once a position is up 15% a trailing stop arms, and the bot exits when the
-value falls 12% below the best value seen. A hard stop at -10%, a 20-slot time stop,
+value falls 12% below the best value seen. A hard stop at -5%, a 20-slot time stop,
 an exit when the creator sells, and an exit when the tape turns net-sell after entry
 bound the downside. No adds, no pyramid: every extra order pays another 105,000
 lamport tx fee.
@@ -63,7 +63,8 @@ MIN_BUY_LAMPORTS = 20_000_000      # 0.02 SOL: smallest single buy worth the tx 
 
 ARM_BPS = 1_500              # trailing stop arms once value is +15% over cost
 TRAIL_BPS = 1_200            # exit when value falls 12% below its best
-STOP_BPS = 1_000             # hard stop at -10% under cost
+STOP_BPS = 500              # hard stop at -5% under cost (Codex suggested -5%;
+                             # measured better than -10% on all 3 synthetic tapes)
 MAX_HOLD = 20                # exit after holding this many slots
 TAPE_TURN_MIN_SOLD = 1_000_000_000  # tape-turn exit needs 1 SOL sold since entry
 CURVE_FEE_BPS = 125          # protocol 95 + creator 30 bps, charged on each leg

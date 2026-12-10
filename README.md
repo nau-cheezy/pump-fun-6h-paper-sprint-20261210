@@ -30,7 +30,7 @@ which would still pay the tx fee). Minimum 0.02 SOL. At most 5 open positions
 **Exit — no fixed take profit.** Once a position is up 15%, a trailing stop arms;
 the bot exits when the value falls 12% below the best value seen, so a runner is
 allowed to run and only the turn is sold. The downside is bounded by a hard stop at
-−10%, a 20-slot time stop, an exit when the creator sells while we hold, and an exit
+−5%, a 20-slot time stop, an exit when the creator sells while we hold, and an exit
 when the tape turns net-sell after entry (others sold more than they bought since
 entry, at least 1 SOL sold).
 
@@ -65,8 +65,9 @@ submission.
 
 | tape (6h, 120 coins) | net PnL | coins (round trips ≥ 0.01 SOL) | max drawdown | deterministic |
 | --- | --- | --- | --- | --- |
-| seed 20261210 | **+0.046 SOL** | 23 | 0.55% | yes (2 runs, identical action log) |
-| seed 20261211 | **−0.008 SOL** | 25 | 0.77% | yes (2 runs, identical action log) |
+| seed 20261210 | **+0.061 SOL** | 23 | 0.40% | yes (2 runs, identical action log) |
+| seed 20261211 | **+0.002 SOL** | 25 | 0.66% | yes (2 runs, identical action log) |
+| seed 20261212 | **+0.124 SOL** | 34 | 0.62% | yes (2 runs, identical action log) |
 
 - A targeted test with a coin that completes while held passes: the harness close
   is honoured, the round trip counts, no crash, no rejected order.
@@ -74,10 +75,15 @@ submission.
   scores worse on both tapes (+0.031 / −0.026 SOL); a 5 SOL reserve floor instead
   of 6 scores worse on both tapes (~0.000 / −0.032 SOL, though with 32 coins); a
   10-slot time stop instead of 20 scores much worse on both tapes (−0.054 /
-  −0.075 SOL). Those comparisons are what set the parameters above.
-- Read honestly: on synthetic data the bot is roughly breakeven with high variance
-  (±0.01–0.05 SOL per 6h tape), and the second tape is slightly negative. The final
-  window is a fresh draw; expect a similar spread, not a guaranteed profit.
+  −0.075 SOL). The hard stop at −5% (suggested by a Codex review of the design)
+  beats −10% on all three tapes (+0.061 / +0.002 / +0.124 vs +0.046 / −0.008 /
+  +0.123 SOL). The full Codex-style exit set (fixed +12% take profit, 5-point
+  trailing, −5% stop) scores much worse on both tapes it was tried on (−0.010 /
+  −0.079 SOL): capping winners at +12% kills the strategy, since profits
+  concentrate in a few runners. Those comparisons are what set the parameters above.
+- Read honestly: on synthetic data the bot is roughly breakeven to modestly
+  positive with high variance, and one tape was near zero. The final window is a
+  fresh draw; expect a similar spread, not a guaranteed profit.
 
 ## Run it
 
