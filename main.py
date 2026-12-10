@@ -2,8 +2,8 @@
 
 Idea, in one paragraph: only buy launches the crowd is already piling into, then
 stay in while the tape keeps buying and get out the moment it turns. Entry is a
-tight launch gate -- real reserves between 6 and 40 SOL within the first 3 slots
-after creation, at least 5 distinct non-creator buyers, the creator's own buy at
+tight launch gate -- real reserves between 6 and 40 SOL within the first 4 slots
+after creation (age 0-3), at least 5 distinct non-creator buyers, the creator's own buy at
 most 1 SOL, the creator never sold, buys by others at least 4 SOL, sells by others
 at most 30% of buys, and the price between 1x and 4x its create price. One buy per
 coin (0.10 SOL target, capped at 90% of the harness's 1% of real reserve -- the
@@ -17,7 +17,9 @@ lamport tx fee.
 
 Why this shape: the house baseline buys every coin once and never sells, so it
 holds the whole window's losers; buying nearly every launch loses money on the dev
-window. The launch gate is what a parameter sweep on the dev window found to matter
+window. The launch gate is what a parameter sweep on synthetic tapes (own simulator,
+NOT the official grade-local or the real dev window -- neither could run on this
+machine) found to matter
 (mostly the buyer count and the creator-buy cap). Profits on the dev window are
 concentrated in a handful of runners, so the exit is built to keep most of a runner's
 move instead of cutting it at a fixed +25%: a coin that runs +80% and then turns is
@@ -108,15 +110,14 @@ class Position:
     """One open position, tracked from our own fills plus the tape at entry."""
 
     __slots__ = (
-        "opened_slot", "tx_paid", "best", "dev_sold_at_open",
+        "opened_slot", "tx_paid", "best",
         "bought_at_open", "sold_at_open",
     )
 
-    def __init__(self, opened_slot, tx_paid, dev_sold_at_open, bought_at_open, sold_at_open):
+    def __init__(self, opened_slot, tx_paid, bought_at_open, sold_at_open):
         self.opened_slot = opened_slot
         self.tx_paid = tx_paid
         self.best = 0
-        self.dev_sold_at_open = dev_sold_at_open
         self.bought_at_open = bought_at_open
         self.sold_at_open = sold_at_open
 
@@ -175,7 +176,6 @@ class CrowdRider:
                 t = self.tapes.get(f["mint"])
                 self.held[f["mint"]] = Position(
                     int(f["slot"]), int(f["tx_fee_lamports"]),
-                    t.dev_sold if t is not None else False,
                     t.bought if t is not None else 0,
                     t.sold if t is not None else 0,
                 )
@@ -200,11 +200,14 @@ class CrowdRider:
 
     # ------------------------------------------------------------ price input
     def reserves(self, state, batch, mint):
+        # A mark is only as fresh as its slot: the shim already ignores marks
+        # older than the curve's reserves_slot, and this must do the same --
+        # a stale mark must never overwrite newer curve reserves.
+        curve = state.curves.get(mint)
         marks = {m["mint"]: m for m in batch["marks"]}
         m = marks.get(mint)
-        if m is not None:
+        if m is not None and (curve is None or int(m["slot"]) >= curve.reserves_slot):
             return int(m["virtual_quote_reserves"]), int(m["virtual_token_reserves"])
-        curve = state.curves.get(mint)
         if curve is None:
             return None
         return curve.virtual_quote_reserves, curve.virtual_token_reserves
@@ -220,10 +223,15 @@ class CrowdRider:
             t = self.tapes.get(mint)
             held = self.held.get(mint)
             if held is None:
-                held = Position(slot, tx, t.dev_sold if t is not None else False,
+                held = Position(slot, tx,
                                 t.bought if t is not None else 0,
                                 t.sold if t is not None else 0)
                 self.held[mint] = held
+            # A complete mint is closed by the harness itself; sending a sell
+            # for it would only be rejected (token_complete) and burn the fee.
+            curve = state.curves.get(mint)
+            if (t is not None and t.complete) or (curve is not None and curve.complete):
+                continue
             res = self.reserves(state, batch, mint)
             if res is None:
                 continue
@@ -242,8 +250,9 @@ class CrowdRider:
             if slot - held.opened_slot >= MAX_HOLD:
                 leave = True
             if t is not None:
-                if t.dev_sold and not held.dev_sold_at_open:
-                    leave = True  # creator is selling while we hold
+                if t.dev_sold:
+                    leave = True  # creator is selling while we hold -- no
+                    # matter whether the sell landed before or after our fill
                 sold_since = t.sold - held.sold_at_open
                 bought_since = t.bought - held.bought_at_open
                 if sold_since > bought_since and sold_since >= TAPE_TURN_MIN_SOLD:

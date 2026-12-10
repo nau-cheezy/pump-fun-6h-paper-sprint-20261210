@@ -11,8 +11,8 @@ Deterministic paper-trading bot for make.fun's `pumpfun-replay/v2` harness
 
 ## Strategy — "ride the crowd, exit when the tape turns"
 
-**Entry — a tight launch gate.** A coin is bought only in its first 3 slots after
-creation, and only when all of these hold:
+**Entry — a tight launch gate.** A coin is bought only in its first 4 slots after
+creation (age 0–3), and only when all of these hold:
 
 - real SOL reserves between **6 and 40 SOL**;
 - at least **5 distinct non-creator buyers**, who together bought at least **4 SOL**;
@@ -36,8 +36,10 @@ entry, at least 1 SOL sold).
 
 **Why this shape.** The house baseline buys every coin once and never sells, so it
 holds the whole window's losers; buying nearly every launch loses money on the dev
-window. The launch gate is what a parameter sweep on the dev window found to matter
-(mostly the buyer count and the creator-buy cap). Profits on the dev window are
+window. The launch gate is what a parameter sweep on synthetic tapes found to
+matter (mostly the buyer count and the creator-buy cap) — the sweep ran on the
+self-written simulator described below, NOT on the official `grade-local` or the
+real dev window, which could not run on this machine. Profits on the dev window are
 concentrated in a handful of runners, so the exit is built to keep most of a runner's
 move instead of cutting it at a fixed +25%: a coin that runs +80% and then turns is
 exited near +58%, not +25%.
@@ -71,11 +73,19 @@ submission.
 
 - A targeted test with a coin that completes while held passes: the harness close
   is honoured, the round trip counts, no crash, no rejected order.
+- Revision after cross-check (3 targeted unit tests, kept with the simulator):
+  the dev-sell exit no longer depends on whether the dev sold before our fill
+  (a sell landing between the buy decision and the fill used to block the exit
+  forever); `decide_exits` sends no sell for a mint that already completed (the
+  harness closes it; a sell would be rejected `token_complete` and burn the fee);
+  `reserves()` ignores a mark older than the curve's `reserves_slot`. Re-ran all
+  three tapes after the fixes: identical action logs and PnL (shas `c16ebff6…` /
+  `c86365bf…` / `381d9671…`, same as before the fixes).
 - Same-gate variant with a fixed +25% take profit instead of the trailing stop
-  scores worse on both tapes (+0.031 / −0.026 SOL); a 5 SOL reserve floor instead
-  of 6 scores worse on both tapes (~0.000 / −0.032 SOL, though with 32 coins); a
-  10-slot time stop instead of 20 scores much worse on both tapes (−0.054 /
-  −0.075 SOL). The hard stop at −5% (suggested by a Codex review of the design)
+  scores worse on both tapes (+0.046 / −0.021 SOL); a 5 SOL reserve floor instead
+  of 6 scores worse on both tapes (+0.017 / −0.029 SOL, though with 34/33 coins); a
+  10-slot time stop instead of 20 scores much worse on both tapes (−0.038 /
+  −0.064 SOL). The hard stop at −5% (suggested by a Codex review of the design)
   beats −10% on all three tapes (+0.061 / +0.002 / +0.124 vs +0.046 / −0.008 /
   +0.123 SOL). The full Codex-style exit set (fixed +12% take profit, 5-point
   trailing, −5% stop) scores much worse on both tapes it was tried on (−0.010 /
